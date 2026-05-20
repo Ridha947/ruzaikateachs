@@ -1,0 +1,789 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RUZAIKA TEACH — Tuition Management System</title>
+    <!-- Custom Stylesheet -->
+    <link rel="stylesheet" href="style.css">
+    <!-- Supabase JS Client (Fallback handled in database layer) -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+
+    <!-- Toast Alerts Container -->
+    <div id="toast-container" class="toast-container"></div>
+
+    <!-- 1. LANDING & PORTAL AUTHENTICATION VIEW -->
+    <div id="auth-portal" class="portal-container">
+        <div class="portal-header">
+            <div class="portal-logo" id="secret-admin-trigger-login" title="Double click/Right click (Desktop) or Hold/Double tap (Mobile) for Admin Access">
+                <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1-2.5-2.5Z"></path><path d="M6 6h10"></path><path d="M6 10h10"></path><path d="M13 14h3"></path></svg>
+                <span>RUZAIKA TEACH</span>
+            </div>
+            <p class="portal-subtitle">A modern, powerful tuition management system built to simplify student records, track fee collections, and bridge communications.</p>
+        </div>
+
+        <!-- Selection Cards (Visible initially) -->
+        <div id="portal-selector" class="portal-cards-wrapper">
+            <div class="portal-card glass-panel teacher-card" onclick="toggleLoginForm('teacher')">
+                <div class="portal-card-icon">
+                    <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 22s1-4 10-4 10 4 10 4"></path><circle cx="12" cy="8" r="4"></circle></svg>
+                </div>
+                <h3>Teacher Admin Portal</h3>
+                <p>Manage student records, track fee arrears, update billing balances, and publish announcements.</p>
+            </div>
+            <div class="portal-card glass-panel student-card" onclick="toggleLoginForm('student')">
+                <div class="portal-card-icon">
+                    <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"></path></svg>
+                </div>
+                <h3>Secure Student Portal</h3>
+                <p>Log in to view pending arrears, review class payment logs, and check the latest announcements.</p>
+            </div>
+        </div>
+
+        <!-- Teacher Login Panel (Hidden by default) -->
+        <div id="teacher-login" class="login-panel glass-panel">
+            <button class="back-btn" onclick="toggleLoginForm('student')">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
+                Back to Student Portal
+            </button>
+            <div class="login-title">
+                <h2>Teacher Sign-In</h2>
+                <p>Access your school administrative control dashboard.</p>
+            </div>
+            <form id="teacher-auth-form" onsubmit="handleTeacherLogin(event)">
+                <div class="form-group">
+                    <label class="form-label">Admin Username</label>
+                    <input type="text" id="teacher-username" class="form-control" placeholder="e.g., admin" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Password</label>
+                    <input type="password" id="teacher-password" class="form-control" placeholder="••••••••" required>
+                </div>
+                <button type="submit" class="btn btn-primary btn-block">Sign In As Admin</button>
+                <div style="margin-top: 1.25rem; font-size: 0.8rem; color: var(--text-secondary); text-align: center;">
+                    Demo Account: <strong>admin</strong> / <strong>admin123</strong>
+                </div>
+            </form>
+        </div>
+
+        <!-- Student Login Panel (Hidden by default) -->
+        <div id="student-login" class="login-panel glass-panel">
+            <div class="login-title">
+                <h2>Student Portal</h2>
+                <p>Log in with your Student Name and password.</p>
+            </div>
+            <form id="student-auth-form" onsubmit="handleStudentLogin(event)">
+                <div class="form-group">
+                    <label class="form-label">Student Name</label>
+                    <input type="text" id="student-login-name" class="form-control" placeholder="e.g., Alif Naufal" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Password</label>
+                    <input type="password" id="student-login-password" class="form-control" placeholder="••••••••" required>
+                </div>
+                <button type="submit" class="btn btn-secondary btn-block">Authenticate Portal</button>
+                <div style="margin-top: 1.25rem; font-size: 0.8rem; color: var(--text-secondary); text-align: center;">
+                    Demo Student: <strong>Alif Naufal</strong> / <strong>student123</strong>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 2. TEACHER ADMIN WORKSPACE -->
+    <div id="teacher-workspace" class="app-wrapper">
+        <aside class="sidebar">
+            <div class="sidebar-logo">
+                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1-2.5-2.5Z"></path><path d="M6 6h10"></path><path d="M6 10h10"></path><path d="M13 14h3"></path></svg>
+                <span>Ruzaika Teach</span>
+            </div>
+            <nav class="sidebar-menu">
+                <div class="sidebar-item">
+                    <a class="sidebar-link active" onclick="switchTab('teacher', 'overview', this)">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9"></rect><rect x="14" y="3" width="7" height="5"></rect><rect x="14" y="12" width="7" height="9"></rect><rect x="3" y="16" width="7" height="5"></rect></svg>
+                        Dashboard
+                    </a>
+                </div>
+                <div class="sidebar-item">
+                    <a class="sidebar-link" onclick="switchTab('teacher', 'students', this)">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
+                        Students CRUD
+                    </a>
+                </div>
+                <div class="sidebar-item">
+                    <a class="sidebar-link" onclick="switchTab('teacher', 'fees', this)">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2" ry="2"></rect><line x1="12" y1="18" x2="12" y2="6"></line><line x1="6" y1="12" x2="18" y2="12"></line></svg>
+                        Fee Tracker
+                    </a>
+                </div>
+                <div class="sidebar-item">
+                    <a class="sidebar-link" onclick="switchTab('teacher', 'announcements', this)">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>
+                        Announcements
+                    </a>
+                </div>
+                <div class="sidebar-item">
+                    <a class="sidebar-link" onclick="switchTab('teacher', 'settings', this)">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+                        Settings / DB
+                    </a>
+                </div>
+            </nav>
+            <div class="sidebar-footer">
+                <div class="user-profile-badge">
+                    <div class="user-avatar">T</div>
+                    <div class="user-info-text">
+                        <h4>Teacher Admin</h4>
+                        <p>Administrator</p>
+                    </div>
+                </div>
+                <button class="btn btn-outline btn-block" onclick="handleLogout()">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
+                    Logout
+                </button>
+            </div>
+        </aside>
+
+        <main class="main-content">
+            <!-- Mobile Menu Header Toggle -->
+            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.5rem; background: var(--bg-panel); padding: 1rem; border-radius: var(--radius-sm); border: 1px solid var(--glass-border);" class="menu-toggle-wrapper">
+                <button class="menu-toggle" onclick="toggleMobileSidebar()">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
+                </button>
+                <div style="font-family: var(--font-heading); font-weight: 800; font-size: 1.25rem;">Ruzaika Teach</div>
+            </div>
+
+            <!-- TABS AREA -->
+            
+            <!-- tab-overview -->
+            <section id="tab-overview" class="tab-pane active">
+                <div class="page-header">
+                    <div class="page-title">
+                        <h1>Dashboard Summary</h1>
+                        <p>Welcome back! Here is your school management summary.</p>
+                    </div>
+                </div>
+
+                <div class="stats-grid">
+                    <div class="stat-card glass-panel">
+                        <div class="stat-card-info">
+                            <h3>Total Students</h3>
+                            <p id="stat-total-students">0</p>
+                        </div>
+                        <div class="stat-card-icon primary">
+                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle></svg>
+                        </div>
+                    </div>
+                    <div class="stat-card glass-panel">
+                        <div class="stat-card-info">
+                            <h3>Monthly Revenue</h3>
+                            <p id="stat-total-revenue">LKR 0.00</p>
+                        </div>
+                        <div class="stat-card-icon success">
+                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="1" x2="12" y2="23"></line><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>
+                        </div>
+                    </div>
+                    <div class="stat-card glass-panel">
+                        <div class="stat-card-info">
+                            <h3>Total Arrears</h3>
+                            <p id="stat-total-arrears" style="color: var(--warning);">LKR 0.00</p>
+                        </div>
+                        <div class="stat-card-icon warning">
+                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
+                        </div>
+                    </div>
+                    <div class="stat-card glass-panel">
+                        <div class="stat-card-info">
+                            <h3>Active Notices</h3>
+                            <p id="stat-total-notices">0</p>
+                        </div>
+                        <div class="stat-card-icon secondary">
+                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="dashboard-grid">
+                    <div class="glass-panel" style="padding: 2rem;">
+                        <div class="dashboard-panel-header">
+                            <h3>Fee Collections Chart (Last 5 Payments)</h3>
+                        </div>
+                        <div class="chart-wrapper" id="dashboard-chart-container">
+                            <!-- Custom SVG dynamic chart will render here -->
+                        </div>
+                    </div>
+
+                    <div class="glass-panel" style="padding: 2rem; display: flex; flex-direction: column;">
+                        <div class="dashboard-panel-header">
+                            <h3>Quick Actions</h3>
+                        </div>
+                        <div style="display: grid; gap: 1rem; flex: 1; align-content: start;">
+                            <button class="btn btn-primary" onclick="openAddStudentModal()">
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                                Add New Student
+                            </button>
+                            <button class="btn btn-secondary" onclick="openPaymentModal()">
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2" ry="2"></rect><line x1="12" y1="18" x2="12" y2="6"></line><line x1="6" y1="12" x2="18" y2="12"></line></svg>
+                                Record Fee Payment
+                            </button>
+                            <button class="btn btn-outline" onclick="exportDataCSV()">
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+                                Export Student Report (CSV)
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Recent announcements preview in dashboard -->
+                <div class="glass-panel" style="padding: 2rem; margin-top: 1.5rem;">
+                    <div class="dashboard-panel-header">
+                        <h3>Latest System Notices</h3>
+                    </div>
+                    <div id="dashboard-announcements" class="announcements-list">
+                        <!-- Rendered by JS -->
+                    </div>
+                </div>
+            </section>
+
+            <!-- tab-students -->
+            <section id="tab-students" class="tab-pane">
+                <div class="page-header">
+                    <div class="page-title">
+                        <h1>Student Records</h1>
+                        <p>Create, read, update, and delete student data profiles.</p>
+                    </div>
+                    <button class="btn btn-primary" onclick="openAddStudentModal()">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                        Add Student
+                    </button>
+                </div>
+
+                <div class="glass-panel" style="padding: 1.5rem;">
+                    <div class="toolbar-pane">
+                        <div class="search-box">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                            <input type="text" id="student-search-input" class="form-control" placeholder="Search by name or email..." oninput="handleStudentSearch()">
+                        </div>
+                        <div class="filter-actions">
+                            <select id="filter-grade" class="filter-select" onchange="handleStudentSearch()">
+                                <option value="">All Grades</option>
+                                <option value="Grade 1">Grade 1</option>
+                                <option value="Grade 2">Grade 2</option>
+                                <option value="Grade 3">Grade 3</option>
+                                <option value="Grade 4">Grade 4</option>
+                                <option value="Grade 5">Grade 5</option>
+                                <option value="Grade 6">Grade 6</option>
+                                <option value="Grade 7">Grade 7</option>
+                                <option value="Grade 8">Grade 8</option>
+                                <option value="Grade 9">Grade 9</option>
+                                <option value="Grade 10">Grade 10</option>
+                                <option value="Grade 11">Grade 11</option>
+                                <option value="OL">OL</option>
+                                <option value="AL">AL</option>
+                            </select>
+                            <select id="filter-status" class="filter-select" onchange="handleStudentSearch()">
+                                <option value="">All Statuses</option>
+                                <option value="Active">Active</option>
+                                <option value="Inactive">Inactive</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="table-responsive">
+                        <table class="custom-table">
+                            <thead>
+                                <tr>
+                                    <th>ID</th>
+                                    <th>Name</th>
+                                    <th>Email / Phone</th>
+                                    <th>Grade</th>
+                                    <th>Joined Date</th>
+                                    <th>Monthly Fee</th>
+                                    <th>Arrears</th>
+                                    <th>Status</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="students-table-body">
+                                <!-- JS items -->
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <div class="pagination-container">
+                        <span id="students-pagination-info">Showing 0-0 of 0 students</span>
+                        <div style="display: flex; gap: 0.5rem;">
+                            <button class="btn btn-outline" style="padding: 0.5rem 1rem;" id="btn-prev-page" onclick="changeStudentPage(-1)">Previous</button>
+                            <button class="btn btn-outline" style="padding: 0.5rem 1rem;" id="btn-next-page" onclick="changeStudentPage(1)">Next</button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- tab-fees -->
+            <section id="tab-fees" class="tab-pane">
+                <div class="page-header">
+                    <div class="page-title">
+                        <h1>Fee Management Ledger</h1>
+                        <p>Track collections, log payments, and manage client arrears billing.</p>
+                    </div>
+                    <button class="btn btn-secondary" onclick="openPaymentModal()">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2" ry="2"></rect><line x1="12" y1="18" x2="12" y2="6"></line><line x1="6" y1="12" x2="18" y2="12"></line></svg>
+                        Log Payment Transaction
+                    </button>
+                </div>
+
+                <div class="stats-grid">
+                    <div class="stat-card glass-panel">
+                        <div class="stat-card-info">
+                            <h3>Collected Fees</h3>
+                            <p id="fee-stat-collected">LKR 0.00</p>
+                        </div>
+                        <div class="stat-card-icon success">
+                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22c5.523 0 10-4.477 10-10S17.523 2 12 2 2 6.477 2 12s4.477 10 10 10z"></path><path d="m9 12 2 2 4-4"></path></svg>
+                        </div>
+                    </div>
+                    <div class="stat-card glass-panel">
+                        <div class="stat-card-info">
+                            <h3>Pending Arrears</h3>
+                            <p id="fee-stat-arrears" style="color: var(--warning);">LKR 0.00</p>
+                        </div>
+                        <div class="stat-card-icon warning">
+                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="glass-panel" style="padding: 1.5rem;">
+                    <div class="toolbar-pane">
+                        <h3>Payment Transaction Logs</h3>
+                        <button class="btn btn-outline" onclick="exportPaymentsCSV()">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+                            Export Log (CSV)
+                        </button>
+                    </div>
+
+                    <div class="table-responsive">
+                        <table class="custom-table">
+                            <thead>
+                                <tr>
+                                    <th>Receipt #</th>
+                                    <th>Student ID</th>
+                                    <th>Name</th>
+                                    <th>Payment Month</th>
+                                    <th>Amount Paid</th>
+                                    <th>Payment Date</th>
+                                    <th>Payment Method</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="payments-table-body">
+                                <!-- JS items -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- tab-announcements -->
+            <section id="tab-announcements" class="tab-pane">
+                <div class="page-header">
+                    <div class="page-title">
+                        <h1>Announcements board</h1>
+                        <p>Publish tuition announcements, schedules, and general notices to portals.</p>
+                    </div>
+                </div>
+
+                <div class="dashboard-grid">
+                    <!-- Create notice -->
+                    <div class="glass-panel" style="padding: 2rem;">
+                        <h3 style="margin-bottom: 1.5rem; border-bottom: 1px solid var(--glass-border); padding-bottom: 0.5rem;">Publish New Alert</h3>
+                        <form id="announcement-form" onsubmit="handleCreateAnnouncement(event)">
+                            <div class="form-group">
+                                <label class="form-label">Title / Heading</label>
+                                <input type="text" id="ann-title" class="form-control" placeholder="e.g., Monthly Assessment Notice" required>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">Target Class Grade</label>
+                                <select id="ann-target" class="form-control">
+                                    <option value="All Grades">All Grades</option>
+                                    <option value="Grade 1">Grade 1</option>
+                                    <option value="Grade 2">Grade 2</option>
+                                    <option value="Grade 3">Grade 3</option>
+                                    <option value="Grade 4">Grade 4</option>
+                                    <option value="Grade 5">Grade 5</option>
+                                    <option value="Grade 6">Grade 6</option>
+                                    <option value="Grade 7">Grade 7</option>
+                                    <option value="Grade 8">Grade 8</option>
+                                    <option value="Grade 9">Grade 9</option>
+                                    <option value="Grade 10">Grade 10</option>
+                                    <option value="Grade 11">Grade 11</option>
+                                    <option value="OL">OL</option>
+                                    <option value="AL">AL</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">Detailed Content</label>
+                                <textarea id="ann-content" class="form-control" style="resize: vertical; min-height: 120px;" placeholder="Write message for students here..." required></textarea>
+                            </div>
+                            <button type="submit" class="btn btn-primary btn-block">Publish Notice Board Announcement</button>
+                        </form>
+                    </div>
+
+                    <!-- Manage notices -->
+                    <div class="glass-panel" style="padding: 2rem;">
+                        <h3 style="margin-bottom: 1.5rem; border-bottom: 1px solid var(--glass-border); padding-bottom: 0.5rem;">Manage Published Announcements</h3>
+                        <div id="announcements-admin-list" class="announcements-list">
+                            <!-- JS items -->
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- tab-settings -->
+            <section id="tab-settings" class="tab-pane">
+                <div class="page-header">
+                    <div class="page-title">
+                        <h1>System & Database Configurations</h1>
+                        <p>Link your Supabase account to sync records dynamically to the cloud.</p>
+                    </div>
+                </div>
+
+                <div class="glass-panel" style="padding: 2.5rem; margin-bottom: 1.5rem;">
+                    <h3 style="margin-bottom: 1.5rem; border-bottom: 1px solid var(--glass-border); padding-bottom: 0.5rem; display: flex; align-items: center; gap: 0.5rem;">
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="5" rx="9" ry="3"></ellipse><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"></path><path d="M3 12c0 1.66 4 3 9 3s9-1.34 9-3"></path></svg>
+                        Supabase Cloud Database Settings
+                    </h3>
+                    
+                    <div class="settings-grid">
+                        <div class="form-group">
+                            <label class="form-label">Supabase URL</label>
+                            <input type="url" id="settings-supabase-url" class="form-control" placeholder="https://xxxxxxxxx.supabase.co">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Supabase Anon API Key</label>
+                            <input type="password" id="settings-supabase-key" class="form-control" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...">
+                        </div>
+                    </div>
+
+                    <div style="background: rgba(255, 255, 255, 0.03); border: 1px solid var(--glass-border); border-radius: var(--radius-sm); padding: 1.25rem; margin: 1.5rem 0; font-size: 0.875rem; color: var(--text-secondary);">
+                        <p style="color: var(--text-white); font-weight: 500; margin-bottom: 0.25rem;">Connection State Status:</p>
+                        <div style="display: flex; align-items: center; gap: 0.5rem; margin-top: 0.5rem;">
+                            <span id="supabase-status-indicator" style="width: 10px; height: 10px; border-radius: 50%; background: var(--text-secondary); display: inline-block;"></span>
+                            <span id="supabase-status-text">Disconnected (Running in local storage fallback)</span>
+                        </div>
+                    </div>
+
+                    <div style="display: flex; gap: 0.75rem;">
+                        <button class="btn btn-primary" onclick="saveDatabaseConfig()">Apply & Sync Cloud DB</button>
+                        <button class="btn btn-outline" onclick="clearDatabaseConfig()">Disconnect & Use Local Storage</button>
+                    </div>
+                </div>
+
+                <!-- Admin Credentials Card -->
+                <div class="glass-panel" style="padding: 2.5rem; margin-top: 1.5rem;">
+                    <h3 style="margin-bottom: 1.5rem; border-bottom: 1px solid var(--glass-border); padding-bottom: 0.5rem; display: flex; align-items: center; gap: 0.5rem;">
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
+                        Change Administrative Credentials
+                    </h3>
+                    
+                    <div class="settings-grid">
+                        <div class="form-group">
+                            <label class="form-label">Admin Username</label>
+                            <input type="text" id="settings-admin-username" class="form-control" placeholder="admin">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">New Password</label>
+                            <input type="password" id="settings-admin-password" class="form-control" placeholder="admin123">
+                        </div>
+                    </div>
+
+                    <div style="display: flex; gap: 0.75rem; margin-top: 1.5rem;">
+                        <button class="btn btn-primary" onclick="saveAdminCredentials()">Save Credentials</button>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- 3. SECURE STUDENT PORTAL WORKSPACE -->
+    <div id="student-workspace" class="app-wrapper">
+        <aside class="sidebar">
+            <div class="sidebar-logo" id="secret-admin-trigger-workspace" title="Double click/Right click (Desktop) or Hold/Double tap (Mobile) for Admin Access">
+                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1-2.5-2.5Z"></path><path d="M6 6h10"></path><path d="M6 10h10"></path><path d="M13 14h3"></path></svg>
+                <span>Ruzaika Teach</span>
+            </div>
+            <nav class="sidebar-menu">
+                <div class="sidebar-item">
+                    <a class="sidebar-link active" onclick="switchTab('student', 'portal-home', this)">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9"></rect><rect x="14" y="3" width="7" height="5"></rect><rect x="14" y="12" width="7" height="9"></rect><rect x="3" y="16" width="7" height="5"></rect></svg>
+                        My Billing & notices
+                    </a>
+                </div>
+            </nav>
+            <div class="sidebar-footer">
+                <div class="user-profile-badge">
+                    <div class="user-avatar" id="student-avatar-letter">S</div>
+                    <div class="user-info-text">
+                        <h4 id="student-portal-name">Student User</h4>
+                        <p id="student-portal-grade">Grade info</p>
+                    </div>
+                </div>
+                <button class="btn btn-outline btn-block" onclick="handleLogout()">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
+                    Logout
+                </button>
+            </div>
+        </aside>
+
+        <main class="main-content">
+            <!-- Mobile Menu Header Toggle for student -->
+            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.5rem; background: var(--bg-panel); padding: 1rem; border-radius: var(--radius-sm); border: 1px solid var(--glass-border);" class="menu-toggle-wrapper">
+                <button class="menu-toggle" onclick="toggleMobileSidebar()">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
+                </button>
+                <div style="font-family: var(--font-heading); font-weight: 800; font-size: 1.25rem;">Ruzaika Teach Portal</div>
+            </div>
+
+            <section id="tab-student-portal-home" class="tab-pane active">
+                <div class="page-header">
+                    <div class="page-title">
+                        <h1>Student Portal Summary</h1>
+                        <p id="student-portal-welcome">Welcome back, Student!</p>
+                    </div>
+                </div>
+
+                <div class="stats-grid">
+                    <div class="stat-card glass-panel">
+                        <div class="stat-card-info">
+                            <h3>Current Arrears</h3>
+                            <p id="student-stat-arrears" style="color: var(--warning);">LKR 0.00</p>
+                        </div>
+                        <div class="stat-card-icon warning">
+                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
+                        </div>
+                    </div>
+                    <div class="stat-card glass-panel">
+                        <div class="stat-card-info">
+                            <h3>Monthly Fee Rate</h3>
+                            <p id="student-stat-fee">LKR 0.00</p>
+                        </div>
+                        <div class="stat-card-icon primary">
+                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="1" x2="12" y2="23"></line><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>
+                        </div>
+                    </div>
+                    <div class="stat-card glass-panel">
+                        <div class="stat-card-info">
+                            <h3>Total Payments Logged</h3>
+                            <p id="student-stat-payments-count">0</p>
+                        </div>
+                        <div class="stat-card-icon success">
+                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="dashboard-grid">
+                    <!-- Notice board feed -->
+                    <div class="glass-panel" style="padding: 2rem;">
+                        <div class="dashboard-panel-header">
+                            <h3>Latest Announcements & Schedule Changes</h3>
+                        </div>
+                        <div id="student-announcements" class="announcements-list">
+                            <!-- JS items -->
+                        </div>
+                    </div>
+
+                    <!-- Payment history ledger -->
+                    <div class="glass-panel" style="padding: 2rem;">
+                        <div class="dashboard-panel-header">
+                            <h3>My Recent Payment Ledger</h3>
+                        </div>
+                        <div class="table-responsive">
+                            <table class="custom-table">
+                                <thead>
+                                    <tr>
+                                        <th>Month</th>
+                                        <th>Paid Amount</th>
+                                        <th>Date</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="student-payments-body">
+                                    <!-- JS items -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Student details profile section -->
+                <div class="glass-panel" style="padding: 2rem; margin-top: 1.5rem;">
+                    <div class="dashboard-panel-header">
+                        <h3>Registered Student Profile Details</h3>
+                    </div>
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1.5rem; font-size: 0.9rem;" id="student-profile-details">
+                        <!-- JS items -->
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+
+    <!-- ==================== DIALOG MODALS ==================== -->
+
+    <!-- Add/Edit Student Modal -->
+    <div id="student-modal" class="modal-overlay">
+        <div class="modal-content glass-panel">
+            <div class="modal-header">
+                <h3 id="student-modal-title">Add Student Record</h3>
+                <button class="modal-close" onclick="closeStudentModal()">&times;</button>
+            </div>
+            <form id="student-modal-form" onsubmit="handleStudentSubmit(event)">
+                <input type="hidden" id="edit-student-id">
+                <div class="form-group">
+                    <label class="form-label">Full Name</label>
+                    <input type="text" id="form-student-name" class="form-control" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Portal Password</label>
+                    <input type="password" id="form-student-password" class="form-control" placeholder="••••••••" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Email Address</label>
+                    <input type="email" id="form-student-email" class="form-control" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Contact Phone Number</label>
+                    <input type="text" id="form-student-phone" class="form-control" placeholder="Any number or text format" required>
+                </div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+                    <div class="form-group">
+                        <label class="form-label">Class Grade</label>
+                        <select id="form-student-grade" class="form-control">
+                            <option value="Grade 1">Grade 1</option>
+                            <option value="Grade 2">Grade 2</option>
+                            <option value="Grade 3">Grade 3</option>
+                            <option value="Grade 4">Grade 4</option>
+                            <option value="Grade 5">Grade 5</option>
+                            <option value="Grade 6">Grade 6</option>
+                            <option value="Grade 7">Grade 7</option>
+                            <option value="Grade 8">Grade 8</option>
+                            <option value="Grade 9">Grade 9</option>
+                            <option value="Grade 10">Grade 10</option>
+                            <option value="Grade 11">Grade 11</option>
+                            <option value="OL">OL</option>
+                            <option value="AL">AL</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Account Status</label>
+                        <select id="form-student-status" class="form-control">
+                            <option value="Active">Active</option>
+                            <option value="Inactive">Inactive</option>
+                        </select>
+                    </div>
+                </div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+                    <div class="form-group">
+                        <label class="form-label">Monthly Tuition Fee (LKR)</label>
+                        <input type="number" id="form-student-fee" class="form-control" min="0" required>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" id="form-arrears-label">Starting Arrears (LKR)</label>
+                        <input type="number" id="form-student-arrears" class="form-control" min="0" value="0">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline" onclick="closeStudentModal()">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Save Student Details</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Record Payment Modal -->
+    <div id="payment-modal" class="modal-overlay">
+        <div class="modal-content glass-panel">
+            <div class="modal-header">
+                <h3>Record Student Fee Payment</h3>
+                <button class="modal-close" onclick="closePaymentModal()">&times;</button>
+            </div>
+            <form id="payment-modal-form" onsubmit="handlePaymentSubmit(event)">
+                <div class="form-group">
+                    <label class="form-label">Select Student</label>
+                    <select id="form-payment-student-id" class="form-control" onchange="updatePaymentFieldsFromStudent(this.value)" required>
+                        <option value="">-- Choose Student --</option>
+                        <!-- JS options -->
+                    </select>
+                </div>
+                <div style="background: rgba(255, 255, 255, 0.03); border: 1px solid var(--glass-border); border-radius: var(--radius-sm); padding: 1rem; margin-bottom: 1.25rem; font-size: 0.85rem;" id="payment-student-meta">
+                    Please select a student above to review their monthly rate and current outstanding balance.
+                </div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+                    <div class="form-group">
+                        <label class="form-label">Payment Amount (LKR)</label>
+                        <input type="number" id="form-payment-amount" class="form-control" min="1" step="any" required>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Billing Month</label>
+                        <select id="form-payment-month" class="form-control" required>
+                            <option value="January 2026">January 2026</option>
+                            <option value="February 2026">February 2026</option>
+                            <option value="March 2026">March 2026</option>
+                            <option value="April 2026">April 2026</option>
+                            <option value="May 2026">May 2026</option>
+                            <option value="June 2026">June 2026</option>
+                        </select>
+                    </div>
+                </div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+                    <div class="form-group">
+                        <label class="form-label">Payment Date</label>
+                        <input type="date" id="form-payment-date" class="form-control" required>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Payment Channel</label>
+                        <select id="form-payment-method" class="form-control">
+                            <option value="Online Transfer">Online Transfer</option>
+                            <option value="Cash">Cash</option>
+                            <option value="Card">Card</option>
+                            <option value="Cheque">Cheque</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline" onclick="closePaymentModal()">Cancel</button>
+                    <button type="submit" class="btn btn-secondary">Submit Transaction</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Receipt Modal Preview -->
+    <div id="receipt-modal" class="modal-overlay">
+        <div class="modal-content glass-panel" style="max-width: 420px;">
+            <div class="modal-header">
+                <h3>Transaction Receipt</h3>
+                <button class="modal-close" onclick="closeReceiptModal()">&times;</button>
+            </div>
+            <div id="receipt-preview-content">
+                <!-- JS builds dynamically -->
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-outline" onclick="closeReceiptModal()">Close</button>
+                <button class="btn btn-primary" onclick="window.print()">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
+                    Print Receipt
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Core App Logic -->
+    <script src="supabase.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>
